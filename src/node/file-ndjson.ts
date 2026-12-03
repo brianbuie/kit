@@ -9,8 +9,9 @@ export class FileNdjson<T extends object> extends FileBase {
     super(filepath.endsWith('.ndjson') ? filepath : filepath + '.ndjson');
   }
 
-  append = (lines: T | T[]): void => {
+  append = (lines: T | T[]): this => {
     this.appendTextLines(Array.isArray(lines) ? lines.map(line => JSON.stringify(line)) : JSON.stringify(lines));
+    return this;
   };
 
   read = (): T[] => {

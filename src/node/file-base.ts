@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Readable, Writable } from 'node:stream';
-import { finished } from 'node:stream/promises';
+import { pipeline } from 'node:stream/promises';
 import trash from 'trash';
 import mime from 'mime-types';
 import type { Dir } from './dir.ts';
@@ -77,9 +77,10 @@ export class FileBase {
 
   readText = (): string | undefined => (this.exists ? fs.readFileSync(this.path, 'utf8') : undefined);
 
-  writeText = (contents: string): void => {
+  writeText = (contents: string): this => {
     this.prepareWrite();
     fs.writeFileSync(this.path, contents);
+    return this;
   };
 
   readTextLines = (): string[] => {
@@ -87,14 +88,20 @@ export class FileBase {
     return contents.at(-1)?.length ? contents : contents.slice(0, contents.length - 1);
   };
 
-  appendTextLines = (lines: string | string[]): void => {
+  appendTextLines = (lines: string | string[]): this => {
     if (!this.exists) this.writeText('');
     const contents = Array.isArray(lines) ? lines.join('\n') : lines;
     fs.appendFileSync(this.path, contents + '\n');
+    return this;
   };
 
-  writeStream = async (contents: ReadableStream): Promise<void> =>
-    finished(Readable.from(contents).pipe(this.writable));
+  /**
+   * Writes a stream to this file. If the write fails, a partial file may remain.
+   */
+  writeStream = async (contents: ReadableStream): Promise<this> => {
+    await pipeline(Readable.from(contents), this.writable);
+    return this;
+  };
 
   delete = (): void => fs.rmSync(this.path, { force: true });
 

@@ -163,15 +163,15 @@ export class Dir {
   /**
    * All files with MIME type that includes "video". Creates this directory if it does not exist yet.
    */
-  get videos(): FileVideo[] {
-    return this.files.filter(f => f.type?.includes('video')).map(f => new File.video(f.path));
+  get videos(): File[] {
+    return this.files.filter(f => f.type?.includes('video'));
   }
 
   /**
    * All files with MIME type that includes "image". Creates this directory if it does not exist yet.
    */
-  get images(): FileImage[] {
-    return this.files.filter(f => f.type?.includes('image')).map(f => new File.image(f.path));
+  get images(): File[] {
+    return this.files.filter(f => f.type?.includes('image'));
   }
 
   /**

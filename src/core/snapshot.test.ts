@@ -47,9 +47,9 @@ describe('snapshot', () => {
     const t1 = createThing(1);
     const t2 = createThing(2, t1);
     const result = snapshot(t1, 20) as Thing;
-    const f1 = testDir.file('recursive').json(result);
+    const f1 = testDir.file('recursive').json<typeof result>().write(result);
     const parsed = f1.read();
-    const f2 = testDir.file('recursive2').json(parsed);
+    const f2 = testDir.file('recursive2').json<typeof parsed>().write(parsed);
     assert.deepEqual(f1.read(), f2.read());
   });
 });

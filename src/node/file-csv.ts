@@ -28,7 +28,7 @@ export class FileCsv<Row extends object> extends FileBase {
     };
   }
 
-  write = async (rows: Row[]): Promise<void> => {
+  write = async (rows: Row[]): Promise<this> => {
     const headerSet = new Set<keyof Row>();
     if (this.options.keys) {
       for (const key of this.options.keys) headerSet.add(key);
@@ -40,6 +40,7 @@ export class FileCsv<Row extends object> extends FileBase {
     const headers = Array.from(headerSet);
     const outRows = rows.map(row => headers.map(key => row[key]));
     await finished(writeToStream(this.writable, [headers, ...outRows]));
+    return this;
   };
 
   read = async (): Promise<Row[]> => {

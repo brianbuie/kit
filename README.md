@@ -47,6 +47,12 @@ export * from './node_modules/@brianbuie/kit/prettier.config.js';
 
 # Changelog
 
+## 4.0.0
+
+- File constructors no longer accept input and don't write to file in the constructor.
+- File write methods now return `this` instead of `void`, so they can be chained immediately after construction and still return the instance afterwards
+- `Dir.images`, `Dir.videos` return `File[]` instead of `FileVideo[]` and `FileImage[]`, to help prevent type gymnastics.
+
 ## 3.10.5
 
 - `LOG_FORMAT=PRETTY` env variable to force pretty logging, because `NODE_ENV=production` changes format to json.

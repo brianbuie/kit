@@ -1,4 +1,4 @@
-import { describe, it, assert } from 'vitest';
+import { describe, it, assert, expect, expectTypeOf } from 'vitest';
 import { temp } from './dir.ts';
 import { File } from './file.ts';
 
@@ -27,6 +27,63 @@ describe('File', () => {
     assert.equal(new File('test1').type, undefined);
     assert.equal(new File('test2.json').type, 'application/json');
     assert.equal(new File('test3.jpg').type, 'image/jpeg');
+  });
+
+  it('Chains text writes and appends on the same instance', () => {
+    const file = new File(testDir.filepath('chain-text.txt'));
+    assert.strictEqual(file.writeText('first\n'), file);
+    assert.strictEqual(file.appendTextLines(['second', 'third']), file);
+    assert.equal(file.readText(), 'first\nsecond\nthird\n');
+
+    const json = new File.json<{ value: number }>(testDir.filepath('chain-inherited')).writeText('{"value":1}');
+    expectTypeOf(json.read()).toEqualTypeOf<{ value: number } | undefined>();
+    assert.deepEqual(json.read(), { value: 1 });
+  });
+
+  it('Resolves stream writes to the same file instance after writing', async () => {
+    const files = [
+      new File(testDir.filepath('chain-stream.txt')),
+      new File.image(testDir.filepath('chain-image.jpg')),
+      new File.video(testDir.filepath('chain-video.mp4')),
+    ];
+    for (const file of files) {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('stream contents'));
+          controller.close();
+        },
+      });
+      assert.strictEqual(await file.writeStream(stream), file);
+      assert.equal(file.readText(), 'stream contents');
+    }
+
+    const chained = await new File.image(testDir.filepath('chain-image-constructor.jpg')).writeStream(
+      new ReadableStream<Uint8Array>({ start: controller => controller.close() }),
+    );
+    expectTypeOf(chained).toEqualTypeOf<InstanceType<typeof File.image>>();
+    assert.instanceOf(chained, File.image);
+  });
+
+  it('Propagates stream write errors', async () => {
+    const stream = new ReadableStream<Uint8Array>({ start: controller => controller.close() });
+    await expect(new File(testDir.path).writeStream(stream)).rejects.toThrow();
+  });
+
+  it('Rejects when the source stream fails', async () => {
+    const error = new Error('source stream failed');
+    let sent = false;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent) {
+          controller.error(error);
+        } else {
+          controller.enqueue(new TextEncoder().encode('partial contents'));
+          sent = true;
+        }
+      },
+    });
+
+    await expect(testDir.file('failed-source.txt').writeStream(stream)).rejects.toBe(error);
   });
 });
 
@@ -139,7 +196,8 @@ describe('FileType', () => {
   });
 
   it('Preserves the subclass type when copying and moving', () => {
-    const source = testDir.file('preserve-type').json({ key: 'val' });
+    const source = testDir.file('preserve-type').json<{ key: string }>();
+    source.write({ key: 'val' });
     const copyDestDir = testDir.tempDir('preserve-copy-dest');
     const copy = source.copyTo(copyDestDir.path);
     assert.instanceOf(copy, File.json);
@@ -153,9 +211,14 @@ describe('FileType', () => {
 });
 
 describe('FileTypeJson', () => {
+  it('Chains writes after construction', () => {
+    const file = new File.json<typeof thing>(testDir.filepath('json-chain')).write(thing);
+    assert.deepEqual(file.read(), thing);
+    assert.strictEqual(file.write(thing), file);
+  });
+
   it('Saves data as json', () => {
-    const file = testDir.file('jsonfile-data').json(thing);
-    assert.deepStrictEqual(file.read(), thing);
+    const file = testDir.file('jsonfile-data').json<typeof thing>();
     file.write(thing);
     assert.deepStrictEqual(file.read(), thing);
   });
@@ -174,6 +237,12 @@ describe('FileTypeJson', () => {
 });
 
 describe('FileTypeNdjson', () => {
+  it('Chains appends after construction', () => {
+    const file = new File.ndjson<typeof thing>(testDir.filepath('ndjson-chain')).append(thing);
+    assert.strictEqual(file.append(thing), file);
+    assert.deepEqual(file.read(), [thing, thing]);
+  });
+
   it('Appends new lines correctly', () => {
     const file = testDir.file('appends-lines').ndjson();
     file.delete();
@@ -196,9 +265,16 @@ describe('FileTypeNdjson', () => {
 });
 
 describe('FileTypeCsv', () => {
+  it('Resolves writes to the same file after construction', async () => {
+    const file = await new File.csv<typeof thing>(testDir.filepath('csv-chain')).write([thing]);
+    assert.deepEqual(await file.read(), [thing]);
+    assert.strictEqual(await file.write([thing]), file);
+  });
+
   it('Saves data as csv', async () => {
     const things = [thing, thing, thing];
-    const file = await testDir.file('csv-data').csv(things);
+    const file = await testDir.file('csv-data').csv<typeof thing>();
+    await file.write(things);
     const parsed = await file.read();
     parsed.forEach(row => {
       assert.deepEqual(row, thing);

@@ -174,7 +174,7 @@ describe('Dir', () => {
     assert(test.dirs.map(d => d.path).includes(child.path));
     const childTemp = child.tempDir('temp-child');
     assert(childTemp instanceof Example);
-    childTemp.file('child-temp').json({});
+    childTemp.file('child-temp').json().write({});
     assert(childTemp.jsonFiles.length === 1);
   });
 });
