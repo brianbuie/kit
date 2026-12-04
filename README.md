@@ -47,6 +47,10 @@ export * from './node_modules/@brianbuie/kit/prettier.config.js';
 
 # Changelog
 
+## 4.0.1
+
+- Fix `File` methods `csv`, `video`, and `image` to not be async anymore.
+
 ## 4.0.0
 
 - File constructors no longer accept input and don't write to file in the constructor.

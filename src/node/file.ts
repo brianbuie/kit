@@ -42,19 +42,19 @@ export class File extends FileBase {
    * await file.write([{ col: 'val' }]); // ✅ Writes one row
    * await file.write([{ col: 'val2' }, { col: 'val3' }]); // ✅ Writes multiple rows
    */
-  csv = async <T extends object>(options?: FileCsvOptions<T>) => new FileCsv<T>(this.path, options);
+  csv = <T extends object>(options?: FileCsvOptions<T>) => new FileCsv<T>(this.path, options);
 
   static get csv(): typeof FileCsv {
     return FileCsv;
   }
 
-  image = async () => new FileImage(this.path);
+  image = () => new FileImage(this.path);
 
   static get image() {
     return FileImage;
   }
 
-  video = async () => new FileVideo(this.path);
+  video = () => new FileVideo(this.path);
 
   static get video() {
     return FileVideo;
