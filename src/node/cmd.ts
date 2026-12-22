@@ -6,6 +6,17 @@ import flattenDeep from 'lodash-es/flattenDeep.js';
 
 export type CmdArgs = string | (string | number | null | undefined | CmdArgs)[];
 
+export class Args {
+  static toString = (args: CmdArgs) =>
+    typeof args === 'string'
+      ? args
+      : flattenDeep(args)
+          .filter(a => a !== undefined)
+          .join(' ');
+
+  static toArray = (args: CmdArgs) => parseArgs(this.toString(args));
+}
+
 /** Run commands with arguments supplied as a string or an array. */
 export class Cmd {
   static args = (args: CmdArgs): string[] => {
