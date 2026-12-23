@@ -1,5 +1,5 @@
 export * from '../core/_index.ts';
-export { Cmd, type CmdArgs } from './cmd.ts';
+export { Args, Cmd, type CmdArgs, ffmpeg, ffprobe, SshAgent } from './cmd.ts';
 export { Dir, type DirOptions, temp, cwd } from './dir.ts';
 export { File } from './file.ts';
 export type { FileCsv, FileCsvOptions } from './file-csv.ts';

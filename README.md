@@ -47,6 +47,10 @@ export * from './node_modules/@brianbuie/kit/prettier.config.js';
 
 # Changelog
 
+## 5.0.1
+
+- Fix exports for `ffmpeg`, `ffprobe`, `Args`, and `SshAgent`
+
 ## 5.0.0
 
 - Refactor `Cmd` to handle args predictably, added documentation
