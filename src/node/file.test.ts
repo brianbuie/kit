@@ -85,9 +85,17 @@ describe('File', () => {
 
     await expect(testDir.file('failed-source.txt').writeStream(stream)).rejects.toBe(error);
   });
-});
 
-describe('FileType', () => {
+  it("Returns a fallback value when provided and the file doesn't exist", () => {
+    const file = testDir.file('fallback-test.txt');
+    assert.equal(file.readText('fallback'), 'fallback');
+  });
+
+  it('can be created using ~ (home) in path', () => {
+    const file = new File('~/example.json');
+    if (process.env.HOME) assert(file.path.startsWith(process.env.HOME));
+  });
+
   it('Creates instances', () => {
     const base = 'test2';
     const eg1 = new File.json(testDir.filepath(base));
@@ -99,7 +107,7 @@ describe('FileType', () => {
 
   it('Throws when ensureExists() called on missing file', () => {
     const noFile = testDir.file('does-not-exist.txt');
-    assert.throws(() => noFile.ensureExists());
+    assert.throws(() => noFile.assertExists());
   });
 
   it('Deletes files', () => {
@@ -230,9 +238,10 @@ describe('FileTypeJson', () => {
     assert(!file.exists);
   });
 
-  it('can be created using ~ (home) in path', () => {
-    const file = new File.json('~/example.json');
-    if (process.env.HOME) assert(file.path.startsWith(process.env.HOME));
+  it('Returns a fallback value when no file', () => {
+    const file = testDir.file('json-fallback.json').json<number>();
+    const contents = file.read(42);
+    assert.equal(contents, 42);
   });
 });
 

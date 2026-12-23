@@ -47,6 +47,7 @@ export class FileBase {
     this.name = name;
     this.ext = ext;
     this.type = mime.lookup(ext || '') || undefined;
+    this.readText = this.readText.bind(this);
   }
 
   prepareWrite = () => {
@@ -57,7 +58,7 @@ export class FileBase {
     return fs.existsSync(this.path);
   }
 
-  ensureExists = () => {
+  assertExists = () => {
     if (!this.exists) throw new Error(`File '${this.path}' does not exist.`);
     return this as this & { exists: true };
   };
@@ -75,7 +76,14 @@ export class FileBase {
     return fs.createWriteStream(this.path);
   }
 
-  readText = (): string | undefined => (this.exists ? fs.readFileSync(this.path, 'utf8') : undefined);
+  /**
+   * @param fallback Value to return when the file doesn't exist.
+   */
+  readText(): string | undefined;
+  readText(fallback: string): string;
+  readText(fallback?: string): string | undefined {
+    return this.exists ? fs.readFileSync(this.path, 'utf8') : fallback;
+  }
 
   writeText = (contents: string): this => {
     this.prepareWrite();

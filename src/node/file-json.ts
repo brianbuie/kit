@@ -10,16 +10,25 @@ import { FileBase } from './file-base.ts';
  * @example
  * const file = new FileJson<object>('./data'); // FileJson<object>
  * file.write({ something: 'else' }) // ✅ data is typed as object
+ * @example
+ * const file = new FileJson<number>('./number.json'); // FileJson<number>
+ * console.log(file.read(42)); // Fallback value when the file doesn't exist
+ * // 42
  */
 export class FileJson<T> extends FileBase {
   constructor(filepath: string) {
     super(filepath.endsWith('.json') ? filepath : filepath + '.json');
+    this.read = this.read.bind(this);
   }
 
-  read = (): T | undefined => {
-    const contents = this.readText();
-    return contents ? (JSON.parse(contents) as T) : undefined;
-  };
+  /**
+   * @param fallback Value to return when the file doesn't exist.
+   */
+  read(): T | undefined;
+  read(fallback: T): T;
+  read(fallback?: T): T | undefined {
+    return this.exists ? (JSON.parse(this.readText()!) as T) : fallback;
+  }
 
   write = (contents: T): this => {
     this.writeText(JSON.stringify(contents, null, 2));
