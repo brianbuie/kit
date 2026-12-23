@@ -47,6 +47,12 @@ export * from './node_modules/@brianbuie/kit/prettier.config.js';
 
 # Changelog
 
+## 5.0.0
+
+- Refactor `Cmd` to handle args predictably, added documentation
+- `Cmd` can now be instantiated with `defaultArgs`, similar to `Fetcher` and other modules here.
+- new `SshAgent` class for using `Cmd` methods over ssh.
+
 ## 4.0.1
 
 - Fix `File` methods `csv`, `video`, and `image` to not be async anymore.
