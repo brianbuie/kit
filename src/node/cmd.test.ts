@@ -18,18 +18,18 @@ vi.mock('readline/promises', () => ({
   createInterface: mocks.createInterface,
 }));
 
-import { Args, Cmd, SshAgent } from './cmd.ts';
+import { Cmd, SshAdapter } from './cmd.ts';
 
-describe('Args', () => {
+describe('Cmd arguments', () => {
   it('flattens nested arguments and parses quoted values into argv entries', () => {
     const args = ['--input', '"video file.mp4"', ['-c', 'copy'], undefined, 42];
 
-    expect(Args.toString(args)).toBe('--input "video file.mp4" -c copy 42');
-    expect(Args.toArray(args)).toEqual(['--input', 'video file.mp4', '-c', 'copy', '42']);
+    expect(Cmd.argsString(args)).toBe('--input "video file.mp4" -c copy 42');
+    expect(Cmd.argsArray(args)).toEqual(['--input', 'video file.mp4', '-c', 'copy', '42']);
   });
 });
 
-describe('SshAgent', () => {
+describe('SshAdapter', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -37,9 +37,9 @@ describe('SshAgent', () => {
   it('passes SSH options and the complete remote command as argv entries', async () => {
     const child = new EventEmitter();
     mocks.spawn.mockReturnValue(child);
-    const agent = new SshAgent('-F ~/.ssh/config user@nas.example.com');
+    const adapter = new SshAdapter('-F ~/.ssh/config user@nas.example.com');
 
-    const result = agent.pipe('docker logs -f --tail 200 example-container');
+    const result = adapter.pipe('docker', 'logs -f --tail 200 example-container');
 
     expect(mocks.spawn).toHaveBeenCalledWith(
       'ssh',
@@ -56,9 +56,9 @@ describe('SshAgent', () => {
       stderr: new EventEmitter(),
     });
     mocks.spawn.mockReturnValue(child);
-    const agent = new SshAgent('-F ~/.ssh/config user@nas.example.com');
+    const adapter = new SshAdapter('-F ~/.ssh/config user@nas.example.com');
 
-    const result = agent.capture('grep "foo bar" file.txt');
+    const result = adapter.capture('grep', '"foo bar" file.txt');
 
     expect(mocks.spawn).toHaveBeenCalledWith(
       'ssh',
@@ -66,6 +66,59 @@ describe('SshAgent', () => {
       { timeout: 300000 },
     );
     child.stdout.emit('data', Buffer.from('match\n'));
+    child.emit('close', 0, null);
+    await expect(result).resolves.toBe('match');
+  });
+
+  it('combines SSH arguments without passing them as spawn options', async () => {
+    const child = new EventEmitter();
+    mocks.spawn.mockReturnValue(child);
+    const adapter = new SshAdapter(['-F', '"ssh config"']);
+
+    const result = adapter.pipe('docker', ['logs', 'container'], { ssh: ['-p', 2222, 'user@host'], cwd: '/example' });
+
+    expect(mocks.spawn).toHaveBeenCalledWith(
+      'ssh',
+      ['-F', 'ssh config', '-p', '2222', 'user@host', 'docker logs container'],
+      { cwd: '/example', stdio: 'inherit' },
+    );
+    child.emit('close', 0, null);
+    await expect(result).resolves.toBeUndefined();
+  });
+
+  it.each(['capture', 'run'] as const)('%s uses the adapter SSH options', async method => {
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+    });
+    mocks.spawn.mockReturnValue(child);
+    const adapter = new SshAdapter('user@host');
+
+    const result = adapter[method]('echo', '"hello world"', { timeout: 1234 });
+
+    expect(mocks.spawn).toHaveBeenCalledWith('ssh', ['user@host', 'echo "hello world"'], { timeout: 1234 });
+    child.stdout.emit('data', Buffer.from('hello world\n'));
+    child.emit('close', 0, null);
+    await expect(result).resolves.toBe('hello world');
+  });
+
+  it('creates a command with combined SSH options and default arguments', async () => {
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+    });
+    mocks.spawn.mockReturnValue(child);
+    const adapter = new SshAdapter(['-F', '"ssh config"']);
+    const command = adapter.cmd('grep', ['-n', '"foo bar"'], { ssh: '-p 2222 user@host', cwd: '/default' });
+
+    const result = command.run('"file name.txt"', { cwd: '/override' });
+
+    expect(mocks.spawn).toHaveBeenCalledWith(
+      'ssh',
+      ['-F', 'ssh config', '-p', '2222', 'user@host', 'grep -n "foo bar" "file name.txt"'],
+      { timeout: 300000, cwd: '/override' },
+    );
+    child.stdout.emit('data', 'match\n');
     child.emit('close', 0, null);
     await expect(result).resolves.toBe('match');
   });
@@ -101,6 +154,111 @@ describe('Cmd command execution', () => {
       await expect(failure).rejects.toThrow('warning');
     },
   );
+
+  it('captures multiple output chunks while ignoring whitespace-only stderr', async () => {
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+    });
+    mocks.spawn.mockReturnValue(child);
+    const result = Cmd.capture('echo', []);
+
+    child.stdout.emit('data', ' first');
+    child.stdout.emit('data', Buffer.from(' second\n'));
+    child.stderr.emit('data', ' \n');
+    child.emit('close', 0, null);
+    await expect(result).resolves.toBe('first second');
+  });
+
+  it.each(['capture', 'run'] as const)('%s sends the complete command over SSH', async method => {
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+    });
+    mocks.spawn.mockReturnValue(child);
+    const result = Cmd[method]('grep', ['"foo bar"', 'file.txt'], {
+      ssh: ['-p', 2222, 'user@host'],
+      cwd: '/example',
+    });
+
+    expect(mocks.spawn).toHaveBeenCalledWith('ssh', ['-p', '2222', 'user@host', 'grep "foo bar" file.txt'], {
+      cwd: '/example',
+      timeout: 300000,
+    });
+    child.stdout.emit('data', 'match\n');
+    child.emit('close', 0, null);
+    await expect(result).resolves.toBe('match');
+  });
+
+  it('passes the complete command to SSH when piping', async () => {
+    const child = new EventEmitter();
+    mocks.spawn.mockReturnValue(child);
+    const result = Cmd.pipe('docker', ['logs', '-f', 'container'], { ssh: 'user@host', cwd: '/example' });
+
+    expect(mocks.spawn).toHaveBeenCalledWith('ssh', ['user@host', 'docker logs -f container'], {
+      cwd: '/example',
+      stdio: 'inherit',
+    });
+    child.emit('close', 0, null);
+    await expect(result).resolves.toBeUndefined();
+  });
+
+  it.each(['capture', 'run'] as const)(
+    'instance %s combines arguments once and lets per-call options override defaults',
+    async method => {
+      const child = Object.assign(new EventEmitter(), {
+        stdout: new EventEmitter(),
+        stderr: new EventEmitter(),
+      });
+      mocks.spawn.mockReturnValue(child);
+      const command = new Cmd('grep', ['-n', '"foo bar"'], { cwd: '/default', timeout: 1000 });
+
+      const result = command[method]('"file name.txt"', { cwd: '/override' });
+
+      expect(mocks.spawn).toHaveBeenCalledWith('grep', ['-n', 'foo bar', 'file name.txt'], {
+        cwd: '/override',
+        timeout: 1000,
+      });
+      child.stdout.emit('data', 'match\n');
+      child.emit('close', 0, null);
+      await expect(result).resolves.toBe('match');
+    },
+  );
+
+  it('instance pipe combines defaults with per-call arguments and options', async () => {
+    const child = new EventEmitter();
+    mocks.spawn.mockReturnValue(child);
+    const command = new Cmd('git', ['-C', '"/default path"'], { cwd: '/default' });
+
+    const result = command.pipe(['add', '"file name.txt"'], { cwd: '/override' });
+
+    expect(mocks.spawn).toHaveBeenCalledWith('git', ['-C', '/default path', 'add', 'file name.txt'], {
+      cwd: '/override',
+      stdio: 'inherit',
+    });
+    child.emit('close', 0, null);
+    await expect(result).resolves.toBeUndefined();
+  });
+
+  it('instance options can override the default SSH destination', async () => {
+    const child = new EventEmitter();
+    mocks.spawn.mockReturnValue(child);
+    const command = new Cmd('docker', 'logs', { ssh: 'original@host' });
+
+    const result = command.pipe('container', { ssh: 'other@host' });
+
+    expect(mocks.spawn).toHaveBeenCalledWith('ssh', ['other@host', 'docker logs container'], { stdio: 'inherit' });
+    child.emit('close', 0, null);
+    await expect(result).resolves.toBeUndefined();
+  });
+
+  it('passes quoted instance arguments intact to a real child process', async () => {
+    const actual = await vi.importActual<typeof import('child_process')>('child_process');
+    mocks.spawn.mockImplementationOnce(actual.spawn);
+    const command = new Cmd(process.execPath, ['-e', 'process.stdout.write(JSON.stringify(process.argv.slice(1)))']);
+
+    await expect(command.capture('"hello world"')).resolves.toBe('["hello world"]');
+  });
 
   it('pipe inherits stdio and resolves when the command exits successfully', async () => {
     const child = new EventEmitter();

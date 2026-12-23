@@ -14,9 +14,7 @@ npm add @brianbuie/kit
 import { Fetcher } from '@brianbuie/kit';
 ```
 
-Consumers should get the correct modules when importing from `@brianbuie/kit`. If you run into issues with node.js's modules being bundled for the browser, you can import from `@brianbuie/kit/core` instead.
-
-If you're not using a bundler and import speed is an issue, you can import modules individually:
+If you run into issues with node.js modules being bundled for the browser, you can import from `@brianbuie/kit/core` or import modules individually:
 
 ```ts
 import { Cache } from '@brianbuie/kit/cache';
@@ -46,6 +44,13 @@ export * from './node_modules/@brianbuie/kit/prettier.config.js';
 ```
 
 # Changelog
+
+## 5.1.0
+
+- `File.ensureExists` renamed to `File.assertExists`
+- `FileJson.write` and `File.writeText` now accept a fallback parameter to return when the file doesn't exist.
+- Removed `SshAgent` and added `ssh` option for any command.
+- New `SshAdapter` for persistent SSH config without defining which commands it will be used for.
 
 ## 5.0.1
 
