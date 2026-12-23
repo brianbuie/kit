@@ -1,4 +1,4 @@
-import { Cmd } from './cmd.ts';
+import { ffprobe } from './cmd.ts';
 import { FileBase } from './file-base.ts';
 
 export type VideoDimensions = {
@@ -9,7 +9,7 @@ export type VideoDimensions = {
 
 export class FileVideo extends FileBase {
   dimensions = async (): Promise<VideoDimensions> => {
-    const out = await Cmd.ffprobe(`-select_streams v:0 -show_entries stream -of json "${this.path}"`);
+    const out = await ffprobe.capture(`-select_streams v:0 -show_entries stream -of json "${this.path}"`);
     const { streams } = JSON.parse(out) as {
       streams: { width: number; height: number; duration: string }[];
     };
