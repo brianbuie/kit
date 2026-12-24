@@ -47,10 +47,12 @@ export class Cache<T> {
     if (data !== undefined) this.write(data);
   }
 
-  read = (): [T | undefined, boolean] => {
+  read = (): [T, true] | [T | undefined, false] => {
     const { savedAt, data } = this.storage.read() || {};
-    const isFresh = Boolean(savedAt && isAfter(add(savedAt, this.ttl), new Date()));
-    return [data, isFresh];
+    if (data !== undefined && Boolean(savedAt && isAfter(add(savedAt, this.ttl), new Date()))) {
+      return [data, true];
+    }
+    return [data, false];
   };
 
   write = (data: T): void => {
